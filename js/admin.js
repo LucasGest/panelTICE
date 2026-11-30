@@ -251,9 +251,10 @@ function importParc(){
 }
 
 /* ---------- Import d'entrées de journal (JSON collé) ---------- */
-function importJournal(){
+function importJournal(preload){
   const ex='[\n  {"date":"2026-11-30","categorie":"Installation","salle":"206","poste":"s206-p01 à p10","description":"Veyon passé en clé…","duree":45}\n]';
-  const form=openModal("Importer dans le journal",`<p class="muted" style="margin-top:-6px">Colle une liste d'entrées au format JSON. Champs : <span class="mono">date</span> (AAAA-MM-JJ ou JJ/MM/AAAA), <span class="mono">categorie</span>, <span class="mono">salle</span>, <span class="mono">poste</span>, <span class="mono">description</span> (obligatoire), <span class="mono">duree</span> (minutes). Les entrées déjà présentes (même date et même texte) sont ignorées.</p>
+  const form=openModal("Importer dans le journal",`<label class="btn primary" style="display:inline-flex;margin-bottom:10px;cursor:pointer">Choisir le fichier .json<input type="file" accept=".json,application/json,.txt" id="impjfile" style="display:none"></label> <span class="tiny">ou glisse le fichier ici / sur la page Journal — l'import démarre tout seul</span>
+   <p class="muted">Tu peux aussi coller une liste d'entrées au format JSON. Champs : <span class="mono">date</span> (AAAA-MM-JJ ou JJ/MM/AAAA), <span class="mono">categorie</span>, <span class="mono">salle</span>, <span class="mono">poste</span>, <span class="mono">description</span> (obligatoire), <span class="mono">duree</span> (minutes). Les entrées déjà présentes (même date et même texte) sont ignorées.</p>
    <div class="f full"><textarea name="json" style="min-height:240px" class="mono" placeholder='${esc(ex)}'></textarea></div>
    <div id="impj" class="tiny" style="margin-top:8px"></div>`,
   async (d,f)=>{
@@ -270,7 +271,15 @@ function importJournal(){
     try{for(let i=0;i<items.length;i+=400){const b=writeBatch(db);for(const e of items.slice(i,i+400))b.set(doc(collection(db,"journal")),{...e,createdAt:serverTimestamp()});await b.commit()}}
     catch(e){console.error(e);st.textContent=errMsg(e);return false}
     toast(`${items.length} entrée(s) ajoutée(s) au journal${ign?` · ${ign} ignorée(s)`:""}`);return true},{wide:true});
+  const go=txt=>{form.querySelector('[name=json]').value=String(txt).replace(/^\uFEFF/,"");form.requestSubmit()};
+  form.querySelector("#impjfile").addEventListener("change",async e=>{const f=e.target.files[0];if(f)go(await f.text())});
+  form.addEventListener("dragover",e=>e.preventDefault());
+  form.addEventListener("drop",async e=>{const f=e.dataTransfer?.files?.[0];if(!f)return;e.preventDefault();go(await f.text())});
+  if(preload!=null)go(preload);
 }
+/* Glisser un fichier .json sur la page Journal = import direct */
+document.addEventListener("dragover",e=>{if(view()==="journal"&&!$("#modal").innerHTML&&e.dataTransfer?.types?.includes("Files"))e.preventDefault()});
+document.addEventListener("drop",async e=>{if(view()!=="journal"||$("#modal").innerHTML)return;const f=e.dataTransfer?.files?.[0];if(!f)return;e.preventDefault();importJournal(await f.text())});
 
 async function seed(){
   const batch=writeBatch(db);
