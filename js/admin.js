@@ -97,7 +97,7 @@ function journalList(){const r=journalRows();if(!S.journal.length)return`<div cl
  let last="",out="";for(const j of r){const m=(j.date||"").slice(0,7);if(m!==last){last=m;const x=new Date((m||"2000-01")+"-15");out+=`<tr><td colspan="5" style="background:var(--bg);font-weight:600;font-size:12.5px;color:var(--ink2)">${isNaN(x)?"Sans date":x.toLocaleDateString("fr-FR",{month:"long",year:"numeric"})}</td></tr>`}
  out+=`<tr class="click" data-a="journal" data-id="${j.id}"><td class="mono tiny" style="white-space:nowrap">${fmtD(j.date)}</td><td><span class="pill">${esc(j.categorie)}</span></td><td>${esc(j.salle)}${j.poste?`<div class="mono tiny">${esc(j.poste)}</div>`:""}</td><td style="white-space:pre-wrap">${esc(j.description)}</td><td class="tiny">${j.duree?esc(j.duree)+" min":""}</td></tr>`}
  return `<div class="tiny" style="margin-bottom:6px">${r.length} entrée${r.length>1?"s":""}</div><div class="tblwrap"><table class="tbl"><thead><tr><th>Date</th><th>Catégorie</th><th>Lieu</th><th>Description</th><th>Durée</th></tr></thead><tbody>${out}</tbody></table></div>`}
-function journalView(){const f=S.f.journal;return head("Journal de bord","Tout ce qui a été fait sur le parc, daté",`<button class="btn" data-a="csvJournal">Exporter CSV</button><button class="btn primary" data-a="newJournal">+ Entrée</button>`)+
+function journalView(){const f=S.f.journal;return head("Journal de bord","Tout ce qui a été fait sur le parc, daté",`<button class="btn" data-a="csvJournal">Exporter CSV</button><button class="btn" data-a="importJournal">Importer</button><button class="btn primary" data-a="newJournal">+ Entrée</button>`)+
  `<div class="filters" data-fl="journal"><input type="search" name="q" placeholder="Rechercher…" value="${esc(f.q)}"><select name="cat">${opts(JCAT,f.cat,"Toutes catégories")}</select><select name="salle">${opts([...new Set(S.journal.map(j=>j.salle).filter(Boolean))].sort(),f.salle,"Tous lieux")}</select></div><div id="list">${journalList()}</div>`}
 
 /* ----- Signalements ----- */
@@ -250,6 +250,28 @@ function importParc(){
   form.querySelector("#impfile").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;const buf=await file.arrayBuffer();let txt=new TextDecoder("utf-8").decode(buf);if(txt.includes("�"))txt=new TextDecoder("windows-1252").decode(buf);form.querySelector('[name=csv]').value=txt.replace(/^﻿/,"")});
 }
 
+/* ---------- Import d'entrées de journal (JSON collé) ---------- */
+function importJournal(){
+  const ex='[\n  {"date":"2026-11-30","categorie":"Installation","salle":"206","poste":"s206-p01 à p10","description":"Veyon passé en clé…","duree":45}\n]';
+  const form=openModal("Importer dans le journal",`<p class="muted" style="margin-top:-6px">Colle une liste d'entrées au format JSON. Champs : <span class="mono">date</span> (AAAA-MM-JJ ou JJ/MM/AAAA), <span class="mono">categorie</span>, <span class="mono">salle</span>, <span class="mono">poste</span>, <span class="mono">description</span> (obligatoire), <span class="mono">duree</span> (minutes). Les entrées déjà présentes (même date et même texte) sont ignorées.</p>
+   <div class="f full"><textarea name="json" style="min-height:240px" class="mono" placeholder='${esc(ex)}'></textarea></div>
+   <div id="impj" class="tiny" style="margin-top:8px"></div>`,
+  async (d,f)=>{
+    const st=f.querySelector("#impj");let list;
+    try{list=JSON.parse(d.json.trim());if(!Array.isArray(list))list=[list]}catch(e){st.textContent="Texte illisible : vérifie que c'est bien du JSON (crochets, guillemets, virgules).";return false}
+    const dt=v=>{v=String(v||"").trim();let m=v.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m)return v;m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:today()};
+    const str=(v,max)=>String(v??"").trim().slice(0,max);
+    const deja=new Set(S.journal.map(j=>j.date+"|"+(j.description||"").trim()));
+    const items=[];let ign=0;
+    for(const o of list){if(!o||!str(o.description,5000)){ign++;continue}
+      const e={date:dt(o.date),categorie:JCAT.includes(o.categorie)?o.categorie:"Autre",salle:str(o.salle,80),poste:str(o.poste,200),description:str(o.description,5000),duree:Number(o.duree)>0?Math.round(Number(o.duree)):null,ticketId:null};
+      const k=e.date+"|"+e.description;if(deja.has(k)){ign++;continue}deja.add(k);items.push(e)}
+    if(!items.length){st.textContent=`Rien à importer (${ign} entrée(s) vide(s) ou déjà présente(s)).`;return false}
+    try{for(let i=0;i<items.length;i+=400){const b=writeBatch(db);for(const e of items.slice(i,i+400))b.set(doc(collection(db,"journal")),{...e,createdAt:serverTimestamp()});await b.commit()}}
+    catch(e){console.error(e);st.textContent=errMsg(e);return false}
+    toast(`${items.length} entrée(s) ajoutée(s) au journal${ign?` · ${ign} ignorée(s)`:""}`);return true},{wide:true});
+}
+
 async function seed(){
   const batch=writeBatch(db);
   for(const [c,docs] of Object.entries(SEED))for(const [id,data] of Object.entries(docs))batch.set(ref(c,id),{...data,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
@@ -282,7 +304,7 @@ document.addEventListener("click",e=>{
     case"newJournal":return editJournal();case"journal":return editJournal(find("journal"));
     case"newTicket":return editTicket();case"ticket":return editTicket(find("tickets"));
     case"newChantier":return editChantier();case"chantier":return editChantier(find("chantiers"));
-    case"import":return importParc();case"seed":return seed();case"backup":return backup();
+    case"import":return importParc();case"importJournal":return importJournal();case"seed":return seed();case"backup":return backup();
     case"logout":return signOut(auth);
     case"reset":{const em=document.querySelector('#login [name=email]').value.trim();if(!em){$("#lerr").textContent="Saisis d'abord ton e-mail.";return}sendPasswordResetEmail(auth,em).then(()=>$("#lerr").textContent="E-mail de réinitialisation envoyé.").catch(()=>$("#lerr").textContent="Impossible d'envoyer l'e-mail.");return}
     case"logFromParc":{const p=find("parc");$("#modal").innerHTML="";return editJournal({salle:p.salle,poste:p.nom})}
