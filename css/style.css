@@ -134,3 +134,14 @@ h1{font-size:24px;letter-spacing:-.02em;margin:0}
 .ch[draggable]{cursor:grab}
 .ch[draggable]:active{cursor:grabbing}
 .ch.dragging{opacity:.4}
+/* Suivi par poste, réserve, prêts */
+.flag{width:26px;height:24px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--ink3);cursor:pointer;font-weight:700;line-height:1}
+.flag.on{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.flag:hover{border-color:var(--ink3)}
+.tbl td.fc{text-align:center;width:64px}
+.suivi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin-bottom:10px}
+.suivi .bar{margin-top:4px}
+.qty{display:flex;align-items:center;gap:8px}.qty b{min-width:28px;text-align:center;font-size:15px}
+.tbl tr.low td{background:var(--amber-soft)}
+.famh{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);margin:14px 0 6px}
+@media (max-width:900px){.suivi{grid-template-columns:repeat(2,1fr)}}

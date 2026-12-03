@@ -38,6 +38,9 @@ service cloud.firestore {
     match /parc/{id}      { allow read, write: if isAdmin(); }
     match /journal/{id}   { allow read, write: if isAdmin(); }
     match /chantiers/{id} { allow read, write: if isAdmin(); }
+    match /stock/{id}     { allow read, write: if isAdmin(); }
+    match /prets/{id}     { allow read, write: if isAdmin(); }
+    match /imports/{id}   { allow read, write: if isAdmin(); }
 
     // La liste des admins se gère uniquement depuis la console Firebase.
     match /admins/{uid} {
