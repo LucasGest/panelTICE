@@ -145,3 +145,6 @@ h1{font-size:24px;letter-spacing:-.02em;margin:0}
 .tbl tr.low td{background:var(--amber-soft)}
 .famh{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink2);margin:14px 0 6px}
 @media (max-width:900px){.suivi{grid-template-columns:repeat(2,1fr)}}
+/* Anciennes fiches / hors service : barrées en rouge */
+.tbl tr.hs td{color:var(--red);text-decoration:line-through;text-decoration-color:var(--red);opacity:.85}
+.tbl tr.hs td .pill{text-decoration:none}
